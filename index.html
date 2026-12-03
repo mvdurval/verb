@@ -38,6 +38,8 @@ h1{font-size:1.45rem;margin:4px 0 2px;text-align:center}
 .phrase{font-size:1.5rem;line-height:1.5;text-align:center;background:#fff9e3;border:3px solid var(--jaune);border-radius:18px;padding:14px 10px;margin:0 0 16px}
 .phrase mark{background:#ffe79b;border-radius:8px;padding:1px 6px;font-weight:700}
 .opts{display:grid;gap:10px;margin-bottom:16px}
+.expl{background:#fff4e0;border:3px solid var(--jaune);border-radius:16px;padding:12px 14px;font-size:1.1rem;line-height:1.45;margin:0 0 14px;animation:pop .4s ease}
+.expl b{color:var(--bleu-f)}
 .opt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;min-height:66px;border:3px solid var(--gris);background:#f8fbff;border-radius:20px;font-family:inherit;font-size:1.35rem;font-weight:700;color:var(--texte);cursor:pointer;padding:10px;transition:transform .12s,background .15s,border-color .15s}
 .opt small{font-weight:400;font-size:.9rem;color:#6b7687}
 .opt.sel{border-color:var(--bleu);background:#e6f0ff;transform:scale(1.02)}
@@ -244,7 +246,8 @@ function nouvelleQuestion(){
       var f=forme(pick(vs),pick(['present','imparfait']),rnd(6)).full;
       if(uniq.indexOf(f)<0) uniq.push(f);
     }
-    q={type:'conj', bon:bon, options:shuffle(uniq), nb:1};
+    q={type:'conj', bon:bon, options:shuffle(uniq), nb:1,
+       expl:'Verbe <b>'+VERBS[vKey].inf+'</b>, '+PERS_LABEL[idx%3]+' du '+(idx<3?'singulier':'pluriel')+', '+TENSE_LABEL[tense]+' \u2192 <b>'+bon.full+'</b>.'};
   } else {
     var f2=forme(vKey,tense,idx);
     var comp=pick(VERBS[vKey].comp);
@@ -254,17 +257,23 @@ function nouvelleQuestion(){
        phrase: cap(f2.full)+' '+comp+'.',
        steps:[
          {cle:'pers',  question:'la bonne personne',
-          options:shuffle([{t:PERS_LABEL[0],h:PERS_HINT[0]},{t:PERS_LABEL[1],h:PERS_HINT[1]},{t:PERS_LABEL[2],h:PERS_HINT[2]}]),
-          bon:PERS_LABEL[idx%3], deux:false},
+          options:shuffle([{t:PERS_LABEL[0]},{t:PERS_LABEL[1]},{t:PERS_LABEL[2]}]),
+          bon:PERS_LABEL[idx%3], deux:false,
+          expl:'Le mot <b>'+f2.pron+'</b>, c’est la <b>'+PERS_LABEL[idx%3]+'</b>. ('+PERS_HINT[idx%3]+')'},
          {cle:'nb', question:'le bon nombre',
-          options:[{t:'singulier',h:NOMBRE_HINT[0]},{t:'pluriel',h:NOMBRE_HINT[1]}],
-          bon: idx<3?'singulier':'pluriel', deux:true},
+          options:[{t:'singulier'},{t:'pluriel'}],
+          bon: idx<3?'singulier':'pluriel', deux:true,
+          expl:'<b>'+f2.pron+'</b>, c’est '+(idx<3?'<b>une seule</b> personne \u2192 <b>singulier</b>':'<b>plusieurs</b> personnes \u2192 <b>pluriel</b>')+'.'},
          {cle:'temps', question:'le bon temps',
-          options:[{t:'présent',h:'maintenant'},{t:'imparfait',h:'avant, dans le passé'}],
-          bon: TENSE_LABEL[tense], deux:true},
+          options:[{t:'présent'},{t:'imparfait'}],
+          bon: TENSE_LABEL[tense], deux:true,
+          expl: tense==='present'
+            ? '<b>'+f2.full+'</b> : ça se passe <b>maintenant</b> \u2192 <b>présent</b>.'
+            : '<b>'+f2.full+'</b> : ça se passait <b>avant</b> \u2192 <b>imparfait</b>.<br>Terminaisons de l’imparfait : -ais, -ait, -ions, -iez, -aient.'},
          {cle:'inf', question:'le verbe à l’infinitif',
-          options:shuffle([{t:VERBS[vKey].inf,h:''},{t:autresV[0],h:''},{t:autresV[1],h:''},{t:autresV[2],h:''}]),
-          bon: VERBS[vKey].inf, deux:true}
+          options:shuffle([{t:VERBS[vKey].inf},{t:autresV[0]},{t:autresV[1]},{t:autresV[2]}]),
+          bon: VERBS[vKey].inf, deux:true,
+          expl:'<b>'+f2.full+'</b> vient du verbe <b>'+VERBS[vKey].inf+'</b>.'}
        ], nb:4};
   }
   step=0; sel=null; locked=false; bonsDeLaQuestion=0;
@@ -333,7 +342,7 @@ function rendreAnalyse(){
   st.options.forEach(function(op){
     var btn=document.createElement('button');
     btn.className='opt';
-    btn.innerHTML='<span class="txt">'+op.t+'</span>'+(op.h?'<small>'+op.h+'</small>':'');
+    btn.innerHTML='<span class="txt">'+op.t+'</span>';
     btn.dataset.val=op.t;
     btn.onclick=function(){ choisir(btn) };
     o.appendChild(btn);
@@ -372,7 +381,12 @@ function valider(bonne){
     setTimeout(suivant, d+200);
   } else {
     serie=0; maj();
-    speak('La bonne réponse est : '+bonne);
+    var ex = (q.type==='conj') ? q.expl : q.steps[step].expl;
+    if(ex){
+      var dv=document.createElement('div'); dv.className='expl'; dv.innerHTML='💡 '+ex;
+      var oz=document.getElementById('opts'); oz.parentNode.insertBefore(dv,oz.nextSibling);
+    }
+    speak('La bonne réponse est : '+bonne+'. '+(ex?ex.replace(/<br>/g,' ').replace(/<[^>]+>/g,''):''));
     btn.className='btn ghost'; btn.textContent='Continuer ▶';
     btn.disabled=false;
     btn.onclick=suivant;
