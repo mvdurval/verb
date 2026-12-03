@@ -188,92 +188,67 @@ function bruit(c){
   for(var i=0;i<len;i++) d[i]=Math.random()*2-1;
   return b;
 }
-/* une « voix » : source riche filtrée par des formants (voyelle) */
-function vox(c,dest,o){
-  var t=o.t0, osc=c.createOscillator();
-  osc.type=o.type||'sawtooth';
-  osc.frequency.setValueAtTime(o.f0,t);
-  osc.frequency.exponentialRampToValueAtTime(Math.max(40,o.f1||o.f0), t+o.dur);
-  var lfo=c.createOscillator(), lg=c.createGain();
-  lfo.frequency.value=4.5+Math.random()*3; lg.gain.value=o.f0*(o.vib||0.015);
-  lfo.connect(lg); lg.connect(osc.frequency);
-  var sum=c.createGain(); sum.gain.value=1;
-  for(var i=0;i<o.form.length;i++){
-    var F=o.form[i];
-    var bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=F[0]; bp.Q.value=F[2]||8;
-    var gg=c.createGain(); gg.gain.value=F[1];
-    osc.connect(bp); bp.connect(gg); gg.connect(sum);
-  }
-  var env=c.createGain(), a=o.atk||0.06, pk=o.g;
-  env.gain.setValueAtTime(0.0001,t);
-  env.gain.linearRampToValueAtTime(pk,t+a);
-  env.gain.setValueAtTime(pk,t+o.dur*0.55);
-  env.gain.exponentialRampToValueAtTime(0.0001,t+o.dur);
-  sum.connect(env); env.connect(dest);
-  osc.start(t); osc.stop(t+o.dur+0.05);
-  lfo.start(t); lfo.stop(t+o.dur+0.05);
-}
+function bus(c,dest,g){ var n=c.createGain(); n.gain.value=g; n.connect(dest); return n; }
 function souffle(c,dest,t0,dur,f,q,g){
   if(!NOISEBUF||NOISEBUF.sampleRate!==c.sampleRate) NOISEBUF=bruit(c);
   var src=c.createBufferSource(); src.buffer=NOISEBUF; src.loop=true;
   var bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=f; bp.Q.value=q;
   var env=c.createGain();
   env.gain.setValueAtTime(0.0001,t0);
-  env.gain.linearRampToValueAtTime(g,t0+0.12);
+  env.gain.linearRampToValueAtTime(g,t0+0.012);
   env.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
   src.connect(bp); bp.connect(env); env.connect(dest);
   src.start(t0); src.stop(t0+dur+0.05);
 }
-function bus(c,dest,g){ var n=c.createGain(); n.gain.value=g; n.connect(dest); return n; }
-function ping(c,dest,t0,f,dur,g){
-  var o=c.createOscillator(); o.type='triangle'; o.frequency.value=f;
+/* son « tâche réussie » : petit arpège qui monte + accord final */
+function note(c,dest,t0,f,dur,g,type){
+  var o=c.createOscillator(); o.type=type||'triangle'; o.frequency.value=f;
   var e=c.createGain();
   e.gain.setValueAtTime(0.0001,t0);
-  e.gain.linearRampToValueAtTime(g,t0+0.012);
+  e.gain.linearRampToValueAtTime(g,t0+0.015);
   e.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
   o.connect(e); e.connect(dest); o.start(t0); o.stop(t0+dur+0.03);
 }
-/* « Êêêê! » : une bande d'enfants qui crie */
-function sonBravo(c,dest,t0){
-  dest=bus(c,dest,4.2);
-  for(var i=0;i<14;i++){
-    var f=300+Math.random()*230;
-    vox(c,dest,{t0:t0+Math.random()*0.14, f0:f*0.9, f1:f*1.05,
-      dur:0.85+Math.random()*0.5, atk:0.05, vib:0.022, g:0.05,
-      form:[[520+Math.random()*90,1,9],[1950+Math.random()*260,0.55,10],[2900,0.22,8]]});
+function sonSucces(c,dest,t0,grand){
+  var d=bus(c,dest,1.2);
+  var arp=[523.25,659.25,783.99,1046.50];           // do mi sol do
+  for(var i=0;i<arp.length;i++){
+    note(c,d,t0+i*0.085,arp[i],0.35,0.30,'triangle');
+    note(c,d,t0+i*0.085,arp[i]*2,0.18,0.07,'sine'); // scintillement
   }
-  souffle(c,dest,t0,1.25,2300,0.9,0.045);
-  var notes=[1046.5,1318.5,1568,2093];
-  for(var n=0;n<notes.length;n++) ping(c,dest,t0+0.04+n*0.085,notes[n],0.24,0.1);
+  var t2=t0+4*0.085;
+  note(c,d,t2,1046.50,grand?1.3:0.85,0.30,'triangle');
+  note(c,d,t2,1567.98,grand?1.3:0.85,0.16,'triangle');
+  note(c,d,t2,2093.00,grand?1.1:0.7,0.08,'sine');
+  if(grand){ note(c,d,t2+0.30,2637.02,0.9,0.09,'sine'); note(c,d,t2+0.45,3135.96,0.8,0.07,'sine'); }
 }
-/* « Ahhhh… » : les enfants déçus */
-function sonAww(c,dest,t0){
-  dest=bus(c,dest,7.5);
-  for(var i=0;i<8;i++){
-    var f=330+Math.random()*120;
-    vox(c,dest,{t0:t0+Math.random()*0.1, f0:f, f1:f*0.7,
-      dur:1.0+Math.random()*0.3, atk:0.09, vib:0.012, g:0.055,
-      form:[[760+Math.random()*90,1,8],[1180,0.5,9],[2700,0.14,7]]});
-  }
-  vox(c,dest,{t0:t0+0.05,f0:165,f1:95,dur:0.85,atk:0.06,vib:0.01,g:0.045,
-    form:[[400,1,6],[900,0.3,6]]});
+/* son d'erreur : une seule alarme courte, pas de répétition */
+function sonErreur(c,dest,t0){
+  var d=bus(c,dest,1.0);
+  var lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2200; lp.Q.value=1;
+  lp.connect(d);
+  var env=c.createGain();
+  env.gain.setValueAtTime(0.0001,t0);
+  env.gain.linearRampToValueAtTime(0.30,t0+0.012);
+  env.gain.setValueAtTime(0.30,t0+0.30);
+  env.gain.exponentialRampToValueAtTime(0.0001,t0+0.62);
+  env.connect(lp);
+  var a=c.createOscillator(); a.type='square';
+  a.frequency.setValueAtTime(620,t0); a.frequency.exponentialRampToValueAtTime(175,t0+0.60);
+  var b=c.createOscillator(); b.type='sawtooth';
+  b.frequency.setValueAtTime(611,t0); b.frequency.exponentialRampToValueAtTime(172,t0+0.60);
+  var gb=c.createGain(); gb.gain.value=0.5;
+  a.connect(env); b.connect(gb); gb.connect(env);
+  a.start(t0); a.stop(t0+0.66); b.start(t0); b.stop(t0+0.66);
+  souffle(c,d,t0,0.10,1400,1.2,0.12);              // petit impact au départ
 }
-/* « Oh no! » : grosse voix grave */
-function sonOhNo(c,dest,t0){
-  dest=bus(c,dest,7.5);
-  vox(c,dest,{t0:t0, f0:112, f1:104, dur:0.30, atk:0.05, vib:0.012, g:0.20,
-    form:[[430,1,11],[760,0.45,10],[2500,0.07,6]]});
-  vox(c,dest,{t0:t0+0.36, f0:106, f1:74, dur:0.62, atk:0.07, vib:0.022, g:0.22,
-    form:[[300,0.7,12],[480,1,11],[900,0.4,10],[2400,0.06,6]]});
-}
-function jouer(quoi){
+function jouer(quoi,grand){
   if(!S.sons) return;
   var c=audio(); if(!c) return;
   var t=c.currentTime+0.02;
   try{
-    if(quoi==='bravo') sonBravo(c,MASTER,t);
-    else if(Math.random()<0.35) sonOhNo(c,MASTER,t);
-    else sonAww(c,MASTER,t);
+    if(quoi==='bravo') sonSucces(c,MASTER,t,!!grand);
+    else sonErreur(c,MASTER,t);
   }catch(e){}
 }
 document.addEventListener('pointerdown',function(){ audio() },{passive:true});
@@ -316,7 +291,7 @@ function loop(){
   else { raf=null; cx.clearRect(0,0,innerWidth,innerHeight); }
 }
 function fete(grand){
-  jouer('bravo');
+  jouer('bravo',grand);
   var t=pick(['confetti','feux','etoiles']);
   var W=innerWidth,H=innerHeight;
   if(t==='confetti'){ burst(W*0.15,H*0.9,45,7); burst(W*0.85,H*0.9,45,7); burst(W*0.5,H*0.25,35,6); }
