@@ -69,6 +69,9 @@ table{width:100%;border-collapse:collapse;font-size:1.15rem}
 th,td{padding:9px 6px;text-align:left;border-bottom:1px solid var(--gris)}
 th{color:#5b6678;font-size:.95rem}
 td b{color:var(--bleu-f)}
+table.t3{font-size:1rem}
+table.t3 th,table.t3 td{padding:8px 3px}
+table.t3 td:first-child{font-size:.82rem;color:#5b6678;width:22%}
 .vbtns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .vbtn{flex:1 1 30%;min-height:48px;border:3px solid var(--gris);background:#f8fbff;border-radius:14px;font-family:inherit;font-size:1.05rem;font-weight:700;cursor:pointer}
 .vbtn.on{border-color:var(--bleu);background:#e6f0ff}
@@ -102,25 +105,31 @@ var VERBS = {
   etre:  { inf:'être',
     present:   ['suis','es','est','sommes','êtes','sont'],
     imparfait: ['étais','étais','était','étions','étiez','étaient'],
+    futur:     ['serai','seras','sera','serons','serez','seront'],
     comp:['à l’école','en retard','dans la cour','à la maison','très content'] },
   avoir: { inf:'avoir',
     present:   ['ai','as','a','avons','avez','ont'],
     imparfait: ['avais','avais','avait','avions','aviez','avaient'],
+    futur:     ['aurai','auras','aura','aurons','aurez','auront'],
     comp:['un chien','une belle idée','du chocolat','un nouveau cahier','deux crayons'] },
   aller: { inf:'aller',
     present:   ['vais','vas','va','allons','allez','vont'],
     imparfait: ['allais','allais','allait','allions','alliez','allaient'],
+    futur:     ['irai','iras','ira','irons','irez','iront'],
     comp:['à la piscine','au parc','à l’école','chez grand-maman','au magasin'] },
   finir: { inf:'finir',
     present:   ['finis','finis','finit','finissons','finissez','finissent'],
     imparfait: ['finissais','finissais','finissait','finissions','finissiez','finissaient'],
+    futur:     ['finirai','finiras','finira','finirons','finirez','finiront'],
     comp:['le travail','la page','le dessin','le ménage','le casse-tête'] },
   aimer: { inf:'aimer',
     present:   ['aime','aimes','aime','aimons','aimez','aiment'],
     imparfait: ['aimais','aimais','aimait','aimions','aimiez','aimaient'],
+    futur:     ['aimerai','aimeras','aimera','aimerons','aimerez','aimeront'],
     comp:['les pommes','la neige','le chocolat','les chiens','la musique'] }
 };
-var TENSE_LABEL = {present:'présent', imparfait:'imparfait'};
+var TENSE_LABEL = {present:'présent', imparfait:'imparfait', futur:'futur simple'};
+var TEMPS_ORDRE = ['present','imparfait','futur'];
 var PERS_LABEL = ['1re personne','2e personne','3e personne'];
 var PERS_HINT  = ['je, nous','tu, vous','il, elle, ils, elles'];
 var NOMBRE_HINT = ['une seule personne','deux personnes ou plus'];
@@ -144,9 +153,11 @@ function forme(vKey,tense,idx,pron){
 }
 
 /* ---------- RÉGLAGES ---------- */
-var DEF = {verbes:['etre','avoir','aller','finir','aimer'], temps:['present','imparfait'], mode:'melange', voix:true, sons:true};
+var DEF = {verbes:['etre','avoir','aller','finir','aimer'], temps:['present','imparfait','futur'], mode:'melange', voix:true, sons:true, v:2};
 var S = DEF;
-try{ var raw=localStorage.getItem('lauraVerbes'); if(raw){ var o=JSON.parse(raw); S={verbes:o.verbes||DEF.verbes, temps:o.temps||DEF.temps, mode:o.mode||DEF.mode, voix:o.voix!==false, sons:o.sons!==false}; } }catch(e){}
+try{ var raw=localStorage.getItem('lauraVerbes'); if(raw){ var o=JSON.parse(raw); S={verbes:o.verbes||DEF.verbes, temps:o.temps||DEF.temps, mode:o.mode||DEF.mode, voix:o.voix!==false, sons:o.sons!==false, v:2};
+    if(!(o.v>=2) && S.temps.indexOf('futur')<0) S.temps.push('futur');   /* le futur s'ajoute aux réglages déjà sauvegardés */
+    save(); } }catch(e){}
 function save(){ try{ localStorage.setItem('lauraVerbes',JSON.stringify(S)) }catch(e){} }
 
 /* ---------- VOIX (lecture de la consigne) ---------- */
@@ -321,7 +332,9 @@ function nouvelleQuestion(){
   var vKey=pick(vs), tense=pick(ts), idx=rnd(6);
   if(type==='conj'){
     var bon=forme(vKey,tense,idx);
-    var autreTense = tense==='present'?'imparfait':'present';
+    var autresT=[]; for(var z=0;z<ts.length;z++) if(ts[z]!==tense) autresT.push(ts[z]);
+    if(!autresT.length) for(var z2=0;z2<TEMPS_ORDRE.length;z2++) if(TEMPS_ORDRE[z2]!==tense) autresT.push(TEMPS_ORDRE[z2]);
+    var autreTense = pick(autresT);
     var autreIdx=idx; while(autreIdx===idx) autreIdx=rnd(6);
     var autreV=vKey; if(vs.length>1){ while(autreV===vKey) autreV=pick(vs) }
     var cand=[bon.full,
@@ -341,6 +354,8 @@ function nouvelleQuestion(){
     var comp=pick(VERBS[vKey].comp);
     var autresV=[]; for(var k in VERBS){ if(k!==vKey) autresV.push(VERBS[k].inf) }
     shuffle(autresV);
+    var listeT = ts.length>1 ? ts : TEMPS_ORDRE;
+    var optTemps=[]; for(var y=0;y<TEMPS_ORDRE.length;y++) if(listeT.indexOf(TEMPS_ORDRE[y])>=0) optTemps.push({t:TENSE_LABEL[TEMPS_ORDRE[y]]});
     q={type:'analyse', f:f2,
        phrase: cap(f2.full)+' '+comp+'.',
        steps:[
@@ -353,11 +368,8 @@ function nouvelleQuestion(){
           bon: idx<3?'singulier':'pluriel', deux:true,
           expl:'<b>'+f2.pron+'</b>, c’est '+(idx<3?'<b>une seule</b> personne \u2192 <b>singulier</b>':'<b>plusieurs</b> personnes \u2192 <b>pluriel</b>')+'.'},
          {cle:'temps', question:'le bon temps',
-          options:[{t:'présent'},{t:'imparfait'}],
-          bon: TENSE_LABEL[tense], deux:true,
-          expl: tense==='present'
-            ? '<b>'+f2.full+'</b> : ça se passe <b>maintenant</b> \u2192 <b>présent</b>.'
-            : '<b>'+f2.full+'</b> : ça se passait <b>avant</b> \u2192 <b>imparfait</b>.<br>Terminaisons de l’imparfait : -ais, -ait, -ions, -iez, -aient.'},
+          options: optTemps, deux: optTemps.length===2,
+          bon: TENSE_LABEL[tense], expl: EXPL_TEMPS(f2,tense)},
          {cle:'inf', question:'le verbe à l’infinitif',
           options:shuffle([{t:VERBS[vKey].inf},{t:autresV[0]},{t:autresV[1]},{t:autresV[2]}]),
           bon: VERBS[vKey].inf, deux:true,
@@ -366,6 +378,13 @@ function nouvelleQuestion(){
   }
   step=0; sel=null; locked=false; bonsDeLaQuestion=0;
   rendre();
+}
+
+function EXPL_TEMPS(f,tense){
+  var d='<b>'+f.full+'</b> : ';
+  if(tense==='present')   return d+'ça se passe <b>maintenant</b> \u2192 <b>présent</b>.';
+  if(tense==='imparfait') return d+'ça se passait <b>avant</b> \u2192 <b>imparfait</b>.<br>Terminaisons de l’imparfait : -ais, -ait, -ions, -iez, -aient.';
+  return d+'ça se passera <b>plus tard</b> \u2192 <b>futur simple</b>.<br>Terminaisons du futur : -rai, -ras, -ra, -rons, -rez, -ront.';
 }
 
 /* ---------- RENDU ---------- */
@@ -505,12 +524,13 @@ function accueil(){
 function etude(vKey){
   var v=VERBS[vKey], h='<div class="card"><h1>📘 '+v.inf+'</h1>';
   h+='<div class="vbtns" id="vb"></div>';
-  h+='<table><tr><th>Personne</th><th>présent</th><th>imparfait</th></tr>';
+  h+='<table class="t3"><tr><th>Personne</th><th>présent</th><th>imparfait</th><th>futur</th></tr>';
   for(var i=0;i<6;i++){
     var p=PRON[i][0];
     h+='<tr><td><small>'+PERS_LABEL[i%3].replace('personne','pers.')+'<br>'+(i<3?'singulier':'pluriel')+'</small></td>'
       +'<td><b>'+elide(p,v.present[i])+'</b></td>'
-      +'<td><b>'+elide(p,v.imparfait[i])+'</b></td></tr>';
+      +'<td><b>'+elide(p,v.imparfait[i])+'</b></td>'
+      +'<td><b>'+elide(p,v.futur[i])+'</b></td></tr>';
   }
   h+='</table><button class="btn ghost" id="lire">🔊 Écouter le tableau</button>';
   h+='<button class="btn" id="go">▶ Jouer</button></div>';
@@ -527,6 +547,8 @@ function etude(vKey){
     for(var i=0;i<6;i++) t+=elide(PRON[i][0],v.present[i])+', ';
     t+='. À l’imparfait : ';
     for(var j=0;j<6;j++) t+=elide(PRON[j][0],v.imparfait[j])+', ';
+    t+='. Au futur simple : ';
+    for(var m=0;m<6;m++) t+=elide(PRON[m][0],v.futur[m])+', ';
     speak(t);
   };
 }
@@ -542,6 +564,7 @@ function reglages(){
   h+='<div class="prow"><b>Temps</b></div>';
   h+='<label class="chk"><input type="checkbox" data-t="present" '+(S.temps.indexOf('present')>=0?'checked':'')+'> présent</label>';
   h+='<label class="chk"><input type="checkbox" data-t="imparfait" '+(S.temps.indexOf('imparfait')>=0?'checked':'')+'> imparfait</label>';
+  h+='<label class="chk"><input type="checkbox" data-t="futur" '+(S.temps.indexOf('futur')>=0?'checked':'')+'> futur simple</label>';
   h+='<div class="prow"><b>Voix</b></div>';
   h+='<label class="chk"><input type="checkbox" id="voix" '+(S.voix?'checked':'')+'> 🔊 Lire les consignes à voix haute</label>';
   h+='<label class="chk"><input type="checkbox" id="sons" '+(S.sons?'checked':'')+'> 🎉 Sons de bravo et d\u2019erreur</label>';
